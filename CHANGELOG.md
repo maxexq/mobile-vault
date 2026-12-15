@@ -9,6 +9,7 @@ and dates the section. Each `v<version>` tag gets a GitHub Release with this sec
 ## [Unreleased]
 
 ### Added
+- Testers can try Last Ambulance, a new roguelite run mode from the title menu: drive Dr. Ren's ambulance across a branching map of the industrial zone, pick up and treat patients, decide whether to follow TRIAGE-9's cold advice, survive raids and beat Junk Foreman to reach Last Light (MV-787)
 - No more random survivors: every crew member is a story character with their own name, role, stats, traits and bio. You start with Dr. Ren at the wheel plus Fah, Tham, Bit, Auntie Wan and Clara, and new people join in story order (Grandma Ploy, Noi, Mali, PIM-3, Captain Sorn, Lin, Krai); existing crews are renamed into the cast once (MV-778)
 - The Vault upgrade card's "see new vehicle" button now shows your vehicle as it will look after the upgrade, with the new floor's empty rooms glowing, instead of a see-through floor (MV-777)
 - Calmer item frame: a plain steel plate with the rarity shown by four quiet corner brackets, no lights or motion; set pieces keep their set-colour diamond on the corner rivet (MV-773)

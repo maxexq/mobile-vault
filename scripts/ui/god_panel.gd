@@ -739,6 +739,15 @@ func _tab_fight() -> void:
 
 
 func _tab_world() -> void:
+	# MV-787: run mode (Last Ambulance) P1
+	var rm := RunSim.meta()
+	_head("RUN MODE", "โหมดรถพยาบาล Last Ambulance (MV-787) · สวิตช์ run_mode %s" % ("เปิด" if Features.on("run_mode") else "ปิด"))
+	_note("รวมทุกรอบ: เล่น %d ชนะ %d ชีวิตที่รอด %d ดีที่สุด %d" % [int(rm.get("runs", 0)), int(rm.get("wins", 0)), int(rm.get("lives", 0)), int(rm.get("best", 0))])
+	_row([_b("เปิด (seed สุ่ม)", func(): Dev.run_mode_open(0), "green", true), _b("seed 1", func(): Dev.run_mode_open(1), "gray", true),
+		_b("บอทเล่นจนจบ", func(): Dev.run_mode_autoplay(0), "yellow"),
+		_b("บาลานซ์ 20 seed", func():
+			var b := Dev.run_mode_balance(20)
+			Game.toast.emit("บอทชนะ %d/%d · รอดเฉลี่ย %.1f · ตายเฉลี่ย %.1f" % [int(b.wins), int(b.n), float(b.lives), float(b.lost)], "info"), "gray")], "รถพยาบาล")
 	_head("WORLD MAP", "แผนที่โลก (MV-500)")
 	_note("ระยะที่ 1: สร้างและเก็บโลกเท่านั้น ยังไม่มีหน้าจอแผนที่")
 	_note(WorldMap.summary())

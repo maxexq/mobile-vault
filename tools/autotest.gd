@@ -1111,6 +1111,11 @@ func _run() -> void:
 		await _crew_roster_test()
 		_finish()
 		return
+	if "--only=run_mode" in OS.get_cmdline_user_args():
+		Tutorial.skip()
+		await _run_mode_test()
+		_finish()
+		return
 	if "--only=lore_crew" in OS.get_cmdline_user_args():
 		Tutorial.skip()
 		await _lore_crew_test()
@@ -1800,6 +1805,7 @@ func _run() -> void:
 	await _icon_art_test()
 	await _icons_v2_test()
 	await _gear_sets_test()
+	await _run_mode_test()
 	await _lore_crew_test()     # before the roster test: that one leaves the rig / max Vault state later tests use
 	await _crew_roster_test()
 	await _announce_test()
@@ -5040,7 +5046,7 @@ func _features_test() -> void:
 	# switches that ship off on purpose: english until all three MV-151 PRs are in; seeded_world_map until the
 	# world map screen ships (MV-500 phase 3: phases 1-2 change travel without a screen to drive it); map_blueprint_caches
 	# (MV-546) rides on the world map, so it ships off with it
-	var ships_off := ["english", "seeded_world_map", "map_blueprint_caches", "activity_cloud", "strangers", "bastion", "ui_v5"]  # strangers: door screening paused (MV-719); bastion: parked (MV-764); ui_v5: phase 1 of the MV-768 redesign
+	var ships_off := ["english", "seeded_world_map", "map_blueprint_caches", "activity_cloud", "strangers", "bastion", "ui_v5", "run_mode"]  # strangers: door screening paused (MV-719); bastion: parked (MV-764); ui_v5: phase 1 of the MV-768 redesign; run_mode: P1 test of the new direction, staging only (MV-787)
 	var all_on := true
 	var pin: Dictionary = Features.layers.build.get("features", {})
 	for k in ["road_train", "gear_sets", "gear_frame64", "lore_crew"]:
@@ -5918,6 +5924,159 @@ func _icon_art_test() -> void:
 	await shot("icons_inventory")
 	main.hud.panels.inventory.close()
 	await shot("icons_hud")
+
+
+## MV-787: run mode P1 (switch run_mode): seeded node map, patients / TRIAGE-9 / treatment, raid + boss, bot balance,
+## the screen from the title button and GOD MODE
+func _run_mode_test() -> void:
+	_no_events()
+	var ts = main.hud.title_screen
+	Features.set_override("features", "run_mode", false)
+	main.hud.open_run(1)
+	_check("run mode: switch off = no title button, open_run does nothing", not ts._run_btn.visible and not main.hud.run_panel.is_open)
+	Features.set_override("features", "run_mode", true)
+	_check("run mode: switch on = title button", ts._run_btn.visible)
+	# map
+	var a := RunSim.new(7)
+	var b := RunSim.new(7)
+	var ta := []
+	var tb := []
+	for id in a.nodes:
+		ta.append(a.nodes[id].type)
+	for id in b.nodes:
+		tb.append(b.nodes[id].type)
+	_check("run mode: a seed replays the same map", ta == tb and a.layers.size() == RunSim.LAYERS)
+	for s in range(1, 31):
+		var r := RunSim.new(s)
+		var ok: bool = r.layers[0].size() == 1 and r.layers[0][0].type == "start" and r.layers[RunSim.LAYERS - 1].size() == 1 \
+			and r.layers[RunSim.LAYERS - 1][0].type == "boss"
+		_fold("run mode: map starts at one start node and ends at one boss", ok, "seed %d" % s)
+		var reach := {}
+		for id in r.nodes:
+			for to in r.nodes[id].next:
+				reach[int(to)] = true
+				_fold("run mode: roads only go one layer forward", int(r.node(int(to)).layer) == int(r.nodes[id].layer) + 1, "seed %d" % s)
+		var orphan := 0
+		for id in r.nodes:
+			if int(r.nodes[id].layer) > 0 and not reach.has(int(id)):
+				orphan += 1
+			if int(r.nodes[id].layer) < RunSim.LAYERS - 1 and (r.nodes[id].next as Array).is_empty():
+				orphan += 1
+		_fold("run mode: every node is reachable and leads on", orphan == 0, "seed %d" % s)
+		_fold("run mode: a hospital right before the boss and one in the middle", r.layers[RunSim.LAYERS - 2].any(func(n): return n.type == "hospital")
+			and (r.layers[4] + r.layers[5]).any(func(n): return n.type == "hospital"), "seed %d" % s)
+	_fold_flush()
+	# patients + TRIAGE-9
+	var r := RunSim.new(11)
+	r.phase = "node"
+	r.offer = [r._new_patient(), r._new_patient(), r._new_patient()]
+	r.offer[0].sev = 2
+	r.offer[1].sev = 0
+	r.offer[1].cond = "trauma"
+	r.offer[2].sev = 1
+	_check("run mode: TRIAGE-9 picks the best expected lives per supply (stable trauma, bandages aboard)", r.t9_pick() == int(r.offer[1].pid))
+	var worst := int(r.offer[0].pid)
+	var t0 := r.triage
+	var c0 := r.conscience
+	r.take(r.t9_pick())
+	_check("run mode: following TRIAGE-9 counts as triage, not conscience", r.triage == t0 + 1 and r.conscience == c0)
+	r.take(worst)
+	_check("run mode: going against it moves Ren's conscience", r.conscience == c0 + 1)
+	_check("run mode: beds = 1 + medical level (L1 = 2), a full ambulance takes nobody", r.beds() == 2 and r.free_beds() == 0 and not r.take(int(r.offer[0].pid)))
+	_check("run mode: TRIAGE-9 would leave the critical one when full", r.t9_drop() == worst)
+	# treatment
+	var p := r.patient(int(r.patients[0].pid))
+	var band := int(r.res.bandage)
+	_check("run mode: treating uses the condition's supply", r.treat(int(p.pid)) and int(r.res.bandage) == band - 1 and p.treating)
+	var crit := r.patient(worst)
+	crit.cond = "trauma"
+	crit.timer = 3.0
+	crit.treating = false
+	r.res.bandage = 0
+	_check("run mode: no supply = cannot treat", not r.can_treat(crit))
+	r.phase = "drive"
+	r.target = int(r.layers[1][0].id)
+	r.drive_t = 0.0
+	r.tick(5.0)
+	_check("run mode: a critical patient left untreated dies on the road", r.patient(worst).is_empty() and r.lost == 1)
+	r.tick(RunSim.CONDS.trauma.treat)
+	_check("run mode: treatment finishes while driving -> healed", r.patient(int(p.pid)).get("healed", false))
+	r.tick(100.0)
+	_check("run mode: the drive ends at the chosen node", r.phase == "node" and r.cur == int(r.layers[1][0].id))
+	var fe := r._new_patient()
+	fe.cond = "fever"
+	fe.real = "radiation"
+	r.patients.append(fe)
+	_check("run mode: fever has no treatment until diagnosed", not r.can_treat(fe))
+	r.diagnose(int(fe.pid))
+	_check("run mode: diagnosis reveals the real cause", fe.cond == "radiation" and fe.known)
+	# hospital
+	r.nodes[r.cur].type = "hospital"
+	var lv := r.lives
+	_check("run mode: hospital takes the healed (+1 life each)", r.deliver() == 1 and r.lives == lv + 1)
+	# raid + boss
+	r.nodes[r.cur].type = "raid"
+	r.node_done = false
+	var hull := int(r.res.hull)
+	var scrap := int(r.res.scrap)
+	_check("run mode: fighting a raid costs hull, pays scrap", r.fight() and int(r.res.hull) < hull and int(r.res.scrap) > scrap and r.can_leave())
+	var m0 := int(RunSim.meta().get("runs", 0))
+	r.nodes[r.cur].type = "boss"
+	r.node_done = false
+	r.boss_hp = 100.0
+	r.res.hull = 100
+	var rounds := 0
+	while not r.over and rounds < 50:
+		r.boss_round()
+		rounds += 1
+	_check("run mode: the boss falls in a few rounds at full hull -> won, alive patients count", r.won and r.phase == "end" and rounds <= 12)
+	_check("run mode: the finished run is added to Game.s.run_meta", int(RunSim.meta().get("runs", 0)) == m0 + 1)
+	var dead := RunSim.new(3)
+	dead.phase = "node"
+	dead.nodes[dead.cur].type = "raid"
+	dead.res.hull = 2
+	dead.fight()
+	_check("run mode: hull 0 ends the run as lost", dead.over and not dead.won and int(dead.res.hull) == 0)
+	# bot balance
+	var m1 := int(RunSim.meta().get("runs", 0))
+	var bal := Dev.run_mode_balance(20)
+	_check("run mode: GOD balance sims are not added to the player's totals", int(RunSim.meta().get("runs", 0)) == m1)
+	print("[autotest] run mode balance: %s" % str(bal))
+	_check("run mode: the bot finishes every run and wins some, not all (%d/20)" % int(bal.wins), int(bal.wins) >= 8 and int(bal.wins) <= 19)
+	# screen
+	main.hud.open_run(5)
+	await wait(0.3)
+	var rp = main.hud.run_panel
+	_check("run mode: the screen opens on the map with one button per road", rp.is_open and rp.visible and rp.run.phase == "map"
+		and _buttons_in(rp._actions).size() == rp.run.choices().size())
+	await shot("run_map")
+	_buttons_in(rp._actions)[0].pressed.emit()
+	await wait(0.1)
+	_check("run mode: a road button starts the drive", rp.run.phase == "drive")
+	rp.fast = true
+	await wait(0.5)
+	await shot("run_drive")
+	rp.run.tick(100.0)
+	await wait(0.2)
+	_check("run mode: arriving shows the stop", rp.run.phase == "node")
+	await shot("run_node_" + str(rp.run.node(rp.run.cur).type))
+	Dev.run_mode_autoplay(0)
+	await wait(0.3)
+	_check("run mode: GOD autoplay plays to the end screen", rp.run.over and rp.run.phase == "end")
+	await shot("run_end")
+	rp.close()
+	await wait(0.1)
+	_check("run mode: closing hides the screen", not rp.visible and not rp.is_open)
+	Features.set_override("features", "run_mode", null)
+
+
+func _buttons_in(n: Node) -> Array:
+	var out := []
+	for c in n.get_children():
+		if c is Button and not (c as Button).disabled:
+			out.append(c)
+		out.append_array(_buttons_in(c))
+	return out
 
 
 ## MV-778: every crew member is a fixed lore character (switch lore_crew)

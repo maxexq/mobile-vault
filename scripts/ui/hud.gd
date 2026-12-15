@@ -92,6 +92,7 @@ var room_closeup: RoomCloseup
 var event_popup: EventPopup
 var encounter_popup: EncounterPopup
 var title_screen: TitleScreen
+var run_panel: RunPanel
 var boss_bar: BossBar
 var boss_intro: BossIntro
 var _boss_was := false
@@ -250,6 +251,10 @@ func _ready() -> void:
 	add_child(settings_panel)
 	panels["settings"] = settings_panel
 	title_screen.settings_requested.connect(open_settings)
+	# MV-787: run mode (Last Ambulance) screen over the title / game
+	run_panel = RunPanel.new()
+	add_child(run_panel)
+	title_screen.run_requested.connect(open_run)
 
 	Game.resources_changed.connect(_refresh_res)
 	Game.travel_changed.connect(_refresh_travel)
@@ -1218,6 +1223,13 @@ func open_panel(key: String) -> void:
 
 
 ## works before a run has started (title menu), unlike open_panel()
+## MV-787: open the run mode screen (title button / GOD MODE); seed 0 = keep an unfinished run or start a new one
+func open_run(seed_value: int = 0) -> void:
+	if not Features.on("run_mode"):
+		return
+	run_panel.open(seed_value)
+
+
 func open_settings(tab: String = "game") -> void:
 	if room_closeup.is_open:
 		room_closeup.close()
@@ -1246,6 +1258,8 @@ func any_modal_open() -> bool:
 	for k in panels:
 		if panels[k].is_open:
 			return true
+	if run_panel != null and run_panel.is_open:
+		return true
 	return event_popup.is_open or encounter_popup.is_open or title_screen.visible
 
 

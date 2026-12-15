@@ -10,6 +10,8 @@ extends Control
 signal start_requested(new_game: bool)
 signal settings_requested(tab: String)
 signal legal_requested(new_game: bool)
+## MV-787: the run mode (Last Ambulance) button, switch "run_mode"
+signal run_requested
 
 const BOOT := [
 	"MAMMOTH-7 OS v%s ........ OK",
@@ -24,6 +26,7 @@ var _log: Label
 var _menu: VBoxContainer
 var _continue: Button
 var _new_btn: Button
+var _run_btn: Button
 var _account_btn: Button
 var _gate: VBoxContainer
 var _gate_err: Label
@@ -52,6 +55,8 @@ func _ready() -> void:
 	_env_tag = UIKit.env_tag()
 	v.add_child(_env_tag)
 	Features.changed.connect(func():
+		if _run_btn:
+			_run_btn.visible = Features.on("run_mode")
 		UIKit.refresh_channel_tag(_channel)
 		UIKit.refresh_env_tag(_env_tag))
 	visibility_changed.connect(func():
@@ -72,6 +77,12 @@ func _ready() -> void:
 	_new_btn = UIKit.button(Loc.t("เริ่มการเดินทาง  START"), "yellow", "up")
 	_new_btn.pressed.connect(_new_run)
 	_menu.add_child(_new_btn)
+	_run_btn = UIKit.button(Loc.t("โหมดรถพยาบาล (ทดลอง)  RUN"), "red", "heal")
+	_run_btn.pressed.connect(func():
+		auto_continue = false
+		run_requested.emit())
+	_run_btn.visible = Features.on("run_mode")
+	_menu.add_child(_run_btn)
 	_account_btn = UIKit.button("", "blue", "book")
 	_account_btn.pressed.connect(func(): settings_requested.emit("data"))
 	_menu.add_child(_account_btn)
