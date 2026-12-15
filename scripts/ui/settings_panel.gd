@@ -1,10 +1,13 @@
 class_name SettingsPanel
 extends ModalPanel
+
 ## Settings terminal, reachable from the title menu and the gear button on the HUD.
 ##  tabs: ตั้งค่า (audio, language, display, feel, tutorial) · เซฟ (save / export / import / reset)
 ##        · เกี่ยวกับ (game + engine + build versions, copy for bug reports, credits)
 ## Each tab is built once when shown; rows keep a sync callable so a change updates labels in place
 ## (no rebuild -> the scroll position stays where the player left it).
+## MV-787: open the run mode (Last Ambulance) from inside the game, where the title screen is skipped
+signal run_requested
 
 const TABS := [["game", "ตั้งค่า"], ["data", "เซฟ"], ["about", "เกี่ยวกับ"]]
 const RESET_CONFIRM_SEC := 4.0
@@ -212,6 +215,11 @@ func _info(key: String, value: String) -> HBoxContainer:
 
 # ------------------------------------------------------------------ tabs
 func _tab_game() -> void:
+	if Features.on("run_mode"):
+		_head("RUN MODE", Loc.t("โหมดรถพยาบาล (ทดลอง)"))
+		_action(Loc.t("เล่นโหมดรถพยาบาล  RUN"), "red", "heal", func():
+			close()
+			run_requested.emit())
 	if Game.started and not Game.s.is_empty():
 		_head("DIFFICULTY", Loc.t("ความยาก"))
 		_difficulty()

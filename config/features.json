@@ -1,6 +1,7 @@
 {
   "tz_hours": 7,
   "features": {
+    "run_mode": false,
     "legal_notice": true,
     "offline_summary": true,
     "exterior_mod_ambience": true,

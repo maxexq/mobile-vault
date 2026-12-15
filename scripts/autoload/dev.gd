@@ -1784,6 +1784,47 @@ func lore_ren_start(k: int) -> void:
 	Features.set_override("tune", "lore_crew.ren_start", null if k < 0 else k)
 
 
+## MV-787: run mode (Last Ambulance) for testers: switch it on and open the screen (seed 0 = random)
+func run_mode_open(seed_value: int = 0) -> void:
+	Trace.rec("god", "run mode open %d" % seed_value)
+	if not Features.on("run_mode"):
+		Features.set_override("features", "run_mode", true)
+	var hud = get_tree().current_scene.get("hud") if get_tree().current_scene else null
+	if hud:
+		hud.open_run(seed_value)
+
+
+## MV-787: play the open run to its end with the same bot the autotest uses; returns the finished RunSim
+func run_mode_autoplay(seed_value: int = 0) -> RunSim:
+	Trace.rec("god", "run mode autoplay %d" % seed_value)
+	var hud = get_tree().current_scene.get("hud") if get_tree().current_scene else null
+	var r: RunSim = hud.run_panel.run if hud and hud.run_panel.run and not hud.run_panel.run.over and seed_value == 0 else RunSim.new(seed_value)
+	var guard := 0
+	while r.auto_step() and guard < 3000:
+		guard += 1
+	if hud:
+		hud.run_panel.run = r
+		hud.run_panel._sig = ""
+	return r
+
+
+## MV-787: bot balance over n seeds -> {wins, lives, lost} (averages per run)
+func run_mode_balance(n: int = 20) -> Dictionary:
+	var wins := 0
+	var lives := 0
+	var lost := 0
+	for s in range(1, n + 1):
+		var r := RunSim.new(s)
+		r.record = false
+		var guard := 0
+		while r.auto_step() and guard < 3000:
+			guard += 1
+		wins += 1 if r.won else 0
+		lives += r.lives
+		lost += r.lost
+	return {"n": n, "wins": wins, "lives": float(lives) / n, "lost": float(lost) / n}
+
+
 ## tester override of crew.roster_chance (-1 = back to the default)
 func roster_chance(k: float) -> void:
 	Trace.rec("god", "roster chance %.2f" % k)

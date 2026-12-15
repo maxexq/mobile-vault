@@ -23,6 +23,11 @@ scripts/ui/choice_button.gd          core confirm thai
 scripts/autoload/game.gd             core
 scripts/autoload/data.gd             core
 
+# MV-787 run mode (Last Ambulance): its own group; the title button lives in the title screen
+scripts/systems/run_sim.gd           run_mode
+scripts/ui/run_panel.gd              run_mode
+scripts/ui/title_screen.gd           run_mode
+
 # registry files every feature touches: the feature's own tests are picked from its autotest diff
 scripts/autoload/dev.gd              god_fit
 scripts/ui/god_panel.gd              god_fit
