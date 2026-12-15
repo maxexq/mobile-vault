@@ -746,7 +746,9 @@ switch on and a portrait screen:
 New game direction under test (design MV-786, Claude Doc "แนวเกมใหม่: Roguelite รถพยาบาล"): a roguelite run instead of
 the endless idle loop. P1 is one act only, code only (no new art), and sits **next to** the idle game: the title menu
 gets a red **โหมดรถพยาบาล (ทดลอง) RUN** button when the switch is on. Build default off (`config/features.json`),
-on for staging testers via `web/features.staging.json`.
+on for staging testers via `web/features.staging.json` and on branch preview links (env `dev`) via
+`web/features.dev.json`. A page reload resumes the save past the title, so Settings (gear) → ตั้งค่า also has a
+**เล่นโหมดรถพยาบาล RUN** button while the switch is on.
 
 - **Logic:** `RunSim` (`scripts/systems/run_sim.gd`, pure, seeded). One act = `LAYERS` 10 layers of a branching node
   map (start → 8 layers of 2-3 nodes → boss Junk Foreman). A hospital is forced on layer 4 or 5 and on the layer before

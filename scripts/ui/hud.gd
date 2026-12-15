@@ -255,6 +255,7 @@ func _ready() -> void:
 	run_panel = RunPanel.new()
 	add_child(run_panel)
 	title_screen.run_requested.connect(open_run)
+	settings_panel.run_requested.connect(open_run)
 
 	Game.resources_changed.connect(_refresh_res)
 	Game.travel_changed.connect(_refresh_travel)

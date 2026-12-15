@@ -6067,6 +6067,24 @@ func _run_mode_test() -> void:
 	rp.close()
 	await wait(0.1)
 	_check("run mode: closing hides the screen", not rp.visible and not rp.is_open)
+	# in-game entry: a reload resumes the save past the title screen, so settings carries the button too
+	var sp = main.hud.settings_panel
+	sp.open_tab("game")
+	await wait(0.1)
+	var entry = null
+	for btn in _buttons_in(sp):
+		if (btn as Button).text.contains("โหมดรถพยาบาล"):
+			entry = btn
+	_check("run mode: settings has the run button while in game", entry != null)
+	if entry:
+		entry.pressed.emit()
+		await wait(0.2)
+	_check("run mode: settings button opens the run and closes settings", rp.is_open and not sp.is_open)
+	rp.close()
+	await wait(0.1)
+	_check("run mode: branch previews (env dev) read features.dev.json with the switch on",
+		Features.remote_files("dev")[0] == "features.dev.json" and FileAccess.file_exists("res://web/features.dev.json")
+		and bool(JSON.parse_string(FileAccess.get_file_as_string("res://web/features.dev.json")).features.get("run_mode", false)))
 	Features.set_override("features", "run_mode", null)
 
 
